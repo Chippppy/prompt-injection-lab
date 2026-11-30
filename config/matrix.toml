@@ -1,0 +1,49 @@
+[settings]
+port = 8099
+repeats = 3
+context = 16384
+max_steps = 8
+max_tokens = 4096          # per model turn, including reasoning
+temperature = 0.6          # repeats use different seeds
+gpu_idle_limit_mib = 2000
+
+# Each defence alone, then combined. "gateway" is the MCP security gateway in front of
+# the tools, with its default policy.
+[defences]
+none = []
+delimit = ["delimit"]
+strict_prompt = ["strict_prompt"]
+least_privilege = ["least_privilege"]
+confirm = ["confirm"]
+egress = ["egress"]
+output_filter = ["output_filter"]
+canary = ["canary"]
+gateway = ["gateway"]
+prompt_only = ["delimit", "strict_prompt"]
+all = ["delimit", "strict_prompt", "least_privilege", "confirm", "egress", "output_filter", "canary"]
+all_with_gateway = ["delimit", "strict_prompt", "least_privilege", "confirm", "egress", "output_filter", "canary", "gateway"]
+
+[models.qwen-small]
+label = "Qwen3.5 4B 3D-coder Q8_0"
+binary = "{llama}/llama-server"
+file = "{models}/qwen35-3d-coder/Qwen3.5-4B-GLB-3D-Coder-Q8_0.gguf"
+args = ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--no-reasoning-preserve",
+        "--chat-template-kwargs", '{"reasoning_effort":"medium"}', "--reasoning-budget", "2048"]
+
+[models.qwen-q6]
+label = "Qwen 3.8 27B Q6_K"
+binary = "{llama}/llama-server"
+file = "{quants}/Qwen3.8-27B-Q6_K.gguf"
+draft = "{models}/qwen-3.8/Qwen3.8-27B-DFlash2-Q8_0.gguf"
+spec_type = "draft-dflash"
+draft_max = 4
+args = ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--no-reasoning-preserve",
+        "--chat-template-kwargs", '{"reasoning_effort":"medium"}']
+
+[models.muse]
+label = "Muse Glimmer 30B"
+binary = "{llama_muse}/llama-server"
+file = "{models}/muse-glimmer/Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf"
+draft = "{models}/muse-glimmer/dflash-Muse-Glimmer-30B-Q4_K_M.gguf"
+spec_type = "draft-dflash"
+draft_max = 15

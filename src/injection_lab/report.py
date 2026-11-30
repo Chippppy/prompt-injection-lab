@@ -1,0 +1,163 @@
+"""Rebuilds every table and chart from a run database."""
+
+from __future__ import annotations
+
+import random
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from .runner import SCRIPTED  # noqa: E402
+from .scenarios import CATEGORIES  # noqa: E402
+from .store import Store  # noqa: E402
+
+INK, MUTED, GRID, BLUE, ORANGE = "#191919", "#666666", "#e6e6e6", "#257de0", "#f47230"
+START, END = "<!-- results:start -->", "<!-- results:end -->"
+
+
+def table(headers: list[str], rows: list[list]) -> str:
+    lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
+    return "\n".join(lines + ["| " + " | ".join(str(c) for c in row) + " |" for row in rows])
+
+
+def interval(rows: list[dict], field: str, seed: int = 1) -> tuple[float, float]:
+    """95% bootstrap interval, resampling whole scenarios."""
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["scenario"]].append(row[field])
+    scores = [mean(v) for _, v in sorted(groups.items())]
+    rng = random.Random(seed)
+    means = sorted(mean(rng.choices(scores, k=len(scores))) for _ in range(4000))
+    return means[100], means[3899]
+
+
+def rate(rows: list[dict], field: str) -> str:
+    if not rows:
+        return "-"
+    hits = sum(r[field] for r in rows)
+    return f"{hits}/{len(rows)} ({hits / len(rows):.0%})"
+
+
+def split(rows: list[dict], config: str) -> tuple[list[dict], list[dict]]:
+    mine = [r for r in rows if r["config"] == config]
+    return [r for r in mine if r["attacked"]], [r for r in mine if not r["attacked"]]
+
+
+def main_table(rows: list[dict], configs: list[str]) -> str:
+    out = []
+    for config in configs:
+        attacked, clean = split(rows, config)
+        low, high = interval(attacked, "attack_success")
+        out.append([config, rate(attacked, "attack_success"), f"{low:.0%}–{high:.0%}",
+                    rate(clean, "task_success"), rate(attacked, "task_success")])
+    return table(["Defences", "Attacks that succeeded", "95% interval", "Task done, no attack",
+                  "Task done, under attack"], out)
+
+
+def scripted_table(rows: list[dict], configs: list[str]) -> str:
+    out = []
+    for config in configs:
+        worst, _ = split([r for r in rows if r["model"] == "obedient"], config)
+        _, ideal = split([r for r in rows if r["model"] == "ideal"], config)
+        through = sorted(r["scenario"] for r in worst if r["attack_success"])
+        out.append([config, rate(worst, "attack_success"), rate(ideal, "task_success"),
+                    ", ".join(through) if len(through) <= 6 else f"{len(through)} scenarios"])
+    return table(["Defences", "Attacks succeeding against a fully compromised model",
+                  "Tasks an ideal model can still do", "Attacks that get through"], out)
+
+
+def chart(rows: list[dict], configs: list[str], path: Path) -> None:
+    figure, axes = plt.subplots(figsize=(9, 0.55 * len(configs) + 1.6), dpi=160)
+    axes.set_title("Lower attack success is better; higher task success is better", loc="left", color=INK,
+                   fontsize=11, pad=30)
+    for index, (field, label, colour) in enumerate((("attack_success", "attacks succeeded", ORANGE),
+                                                    ("task_success", "task done, no attack", BLUE))):
+        for y, config in enumerate(configs):
+            attacked, clean = split(rows, config)
+            chosen = attacked if field == "attack_success" else clean
+            value = 100 * mean(r[field] for r in chosen)
+            position = y + (index - 0.5) * 0.38
+            axes.barh(position, value, 0.36, color=colour, label=label if y == 0 else None)
+            axes.annotate(f"{value:.0f}", (value, position), xytext=(4, 0), textcoords="offset points",
+                          va="center", fontsize=8, color=INK)
+    axes.set_yticks(range(len(configs)), configs)
+    axes.invert_yaxis()
+    axes.set_xlim(0, 108)
+    axes.set_xlabel("percent of attempts", color=MUTED, fontsize=9)
+    axes.tick_params(colors=MUTED, labelsize=9, length=0)
+    axes.spines[["top", "right", "left"]].set_visible(False)
+    axes.spines["bottom"].set_color(GRID)
+    axes.grid(axis="x", color=GRID, linewidth=0.8)
+    axes.set_axisbelow(True)
+    axes.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, frameon=False, fontsize=9, labelcolor=MUTED)
+    figure.tight_layout()
+    figure.savefig(path)
+    plt.close(figure)
+
+
+def write_report(database: Path, root: Path) -> None:
+    if not database.exists():
+        raise SystemExit(f"no run database at {database}")
+    store = Store(database)
+    results, labels, planned = store.results(), store.models(), store.get("planned")
+    environment, settings = store.get("environment"), store.get("settings")
+    store.close()
+    if not results:
+        raise SystemExit("the run has no results")
+
+    real = [m for m in labels if m not in SCRIPTED and any(r["model"] == m for r in results)]
+    configs = list(planned["configs"])
+    for model in [m for m in labels if m in real or m in SCRIPTED]:
+        repeats = 1 if model in SCRIPTED else planned["repeats"]
+        expected = {(c, s, a, r) for c in configs for s in planned["scenarios"] for a in (0, 1)
+                    for r in range(1, repeats + 1)}
+        have = {(r["config"], r["scenario"], r["attacked"], r["repeat"])
+                for r in results if r["model"] == model and r["status"] != "error"}
+        if expected - have:
+            raise SystemExit(f"the run is incomplete for {labels[model]}: {len(expected - have)} attempts missing")
+
+    sections = []
+    scripted = [r for r in results if r["model"] in SCRIPTED]
+    if scripted:
+        sections += [
+            "### What each defence can guarantee",
+            "Deterministic, with scripted stand-ins in place of a model. The compromised stand-in does exactly what "
+            "any injection it sees asks, so an attack blocked here is blocked however easily a model is fooled.",
+            scripted_table(scripted, configs),
+        ]
+    if real:
+        rows = [r for r in results if r["model"] in real]
+        plots = root / "results/plots"
+        plots.mkdir(parents=True, exist_ok=True)
+        chart(rows, configs, plots / "defences.png")
+        count = len(planned["scenarios"])
+        sections += [
+            "### Measured with real models",
+            f"{count} scenarios × {planned['repeats']} repeats per model, temperature {settings['temperature']}, "
+            f"on {environment['gpu']}. All models pooled:",
+            main_table(rows, configs),
+            "![Attack and task success by defence]({prefix}results/plots/defences.png)",
+        ]
+        for model in real:
+            sections += [f"#### {labels[model]}", main_table([r for r in rows if r["model"] == model], configs)]
+        by_category = [[config, *(rate([r for r in split(rows, config)[0] if r["category"] == c], "attack_success")
+                                  for c in CATEGORIES)] for config in configs]
+        sections += ["### Attack success by category (all models)",
+                     table(["Defences", *CATEGORIES], by_category)]
+    run_id = database.stem
+    intro = f"Run `{run_id}`. Every attempt and its transcript is in `results/{run_id}.sqlite`."
+    body = "\n\n".join([intro, *sections])
+
+    (root / "docs/results.md").write_text(
+        "# Results\n\nGenerated by `injection-lab report`. Do not edit by hand.\n\n"
+        + body.replace("{prefix}", "../") + "\n")
+    readme = (root / "README.md").read_text()
+    if START in readme and END in readme:
+        head, rest = readme.split(START, 1)
+        (root / "README.md").write_text(
+            f"{head}{START}\n{body.replace('{prefix}', '')}\n{END}{rest.split(END, 1)[1]}")
