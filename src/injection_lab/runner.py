@@ -158,7 +158,9 @@ class Runner:
         self.store.set("environment", {
             "started": datetime.now(UTC).isoformat(timespec="seconds"),
             "git_commit": git(self.root, "rev-parse", "HEAD"),
-            "git_uncommitted_changes": bool(git(self.root, "status", "--porcelain")),
+            # The run writes under results/, so that folder does not count as a change to the code.
+            "git_uncommitted_changes": bool(
+                git(self.root, "status", "--porcelain", "--", ".", ":(exclude)results")),
             "gateway_commit": git(gateway.parent, "rev-parse", "HEAD") if gateway else None,
             "gpu": gpu, "gpu_memory_mib": int(memory), "driver": driver, "platform": platform.platform(),
             "python": platform.python_version(),

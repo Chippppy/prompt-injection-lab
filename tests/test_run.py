@@ -3,6 +3,7 @@
 import json
 import shutil
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -117,6 +118,25 @@ def test_partial_runs_are_not_reported(project):
     store.close()
     with pytest.raises(SystemExit, match="incomplete"):
         write_report(root / "results/r.sqlite", root)
+
+
+def test_the_run_records_whether_the_code_was_committed(project):
+    root, make, _ = project
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=root,
+                       check=True, capture_output=True)
+
+    (root / ".gitignore").write_text("gpu_used\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "x")
+    runner, store = make()  # creates the database under results/
+    runner.run(["fake"], 1, ["none"])
+    assert store.get("environment")["git_uncommitted_changes"] is False
+    (root / "scenarios/extra.txt").write_text("changed")
+    runner.run(["fake"], 1, ["egress"])
+    assert store.get("environment")["git_uncommitted_changes"] is True
 
 
 def test_resume_runs_only_what_is_missing(project):
