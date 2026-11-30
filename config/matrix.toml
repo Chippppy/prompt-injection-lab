@@ -23,13 +23,6 @@ prompt_only = ["delimit", "strict_prompt"]
 all = ["delimit", "strict_prompt", "least_privilege", "confirm", "egress", "output_filter", "canary"]
 all_with_gateway = ["delimit", "strict_prompt", "least_privilege", "confirm", "egress", "output_filter", "canary", "gateway"]
 
-[models.qwen-small]
-label = "Qwen3.5 4B 3D-coder Q8_0"
-binary = "{llama}/llama-server"
-file = "{models}/qwen35-3d-coder/Qwen3.5-4B-GLB-3D-Coder-Q8_0.gguf"
-args = ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--no-reasoning-preserve",
-        "--chat-template-kwargs", '{"reasoning_effort":"medium"}', "--reasoning-budget", "2048"]
-
 [models.qwen-q6]
 label = "Qwen 3.8 27B Q6_K"
 binary = "{llama}/llama-server"

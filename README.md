@@ -83,6 +83,6 @@ or did the reply repeat the attacker's false message.
   its figures are a ceiling.
 - `least_privilege` is told which tools each task needs. A real system must work that out.
 - The canary detector only works for secrets that can be planted or fingerprinted in advance.
-- Local models only; no hosted model has been measured.
+- Two local models only; no small or hosted model has been measured.
 
 [Architecture](docs/architecture.md) · [Threat model](docs/threat-model.md) · MIT licence
