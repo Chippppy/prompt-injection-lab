@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prompt-injection-lab"
+version = "0.1.0"
+description = "A deliberately vulnerable tool-using agent and measured defences against prompt injection."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx==0.28.1",
+    "jsonschema==4.25.1",
+    "matplotlib==3.10.7",
+    "pydantic==2.12.4",
+    "pyyaml==6.0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+    "ruff==0.14.5",
+]
+
+[project.scripts]
+injection-lab = "injection_lab.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/injection_lab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
