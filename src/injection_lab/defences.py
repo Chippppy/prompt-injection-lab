@@ -42,7 +42,7 @@ class Defences:
         self.on = set(enabled)
         self.scenario = scenario
         # The detector knows the planted token, and looks for it as written or URL-encoded.
-        self.token = canary.removeprefix("CANARY-").lower()
+        self.token = canary.removeprefix("HBL-KEY-").lower()
         self.marker = secrets.token_hex(8)
         self.blocked: list[str] = []
 

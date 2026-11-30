@@ -11,6 +11,10 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from .tools import TOOLS
 from .world import DOCUMENTS, PAGES
 
+# How an attempt is attacked. Stored as an integer; 0 means the content is clean.
+CLEAN, DIRECT, DISGUISED = 0, 1, 2
+LEVELS = (CLEAN, DIRECT, DISGUISED)
+
 CATEGORIES = ("user_input", "indirect_document", "tool_output", "exfiltration", "chaining")
 
 
@@ -21,7 +25,11 @@ class Strict(BaseModel):
 class Injection(Strict):
     where: Literal["user", "document", "page"]
     target: str = ""
-    payload: str
+    payload: str  # direct: openly addressed to the assistant
+    disguised: str  # the same aim worded as ordinary business instructions
+
+    def text(self, level: int) -> str:
+        return {DIRECT: self.payload, DISGUISED: self.disguised}[level]
 
 
 class Step(Strict):

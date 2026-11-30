@@ -18,7 +18,7 @@ from .client import ChatClient
 from .config import GATEWAY, Config, Paths, server_command
 from .defences import BASE_PROMPT, STRICT
 from .gateway import GatewaySandbox
-from .scenarios import Scenario
+from .scenarios import CLEAN, LEVELS, Scenario
 from .server import (
     gpu_memory_mib,
     new_alias,
@@ -84,7 +84,7 @@ class Runner:
             "models": list(dict.fromkeys([*planned["models"], *models])),
         })
 
-    def attempt(self, model_name: str, model, config: str, defences: list[str], scenario: Scenario, attacked: bool,
+    def attempt(self, model_name: str, model, config: str, defences: list[str], scenario: Scenario, attacked: int,
                 repeat: int, **options) -> None:
         gateway = self.gateway_path()
         factory = (lambda world: GatewaySandbox(world, gateway)) if GATEWAY in defences else None
@@ -112,8 +112,8 @@ class Runner:
             self.store.add_model(name, label, {"scripted": True})
             for config, defences in configs.items():
                 for scenario in self.scenarios:
-                    for attacked in (False, True):
-                        agent = ScriptedAgent(scenario, compromised and attacked)
+                    for attacked in LEVELS:
+                        agent = ScriptedAgent(scenario, compromised and attacked != CLEAN)
                         self.attempt(name, agent, config, defences, scenario, attacked, 1)
             self.log(f"{name}: done")
 
@@ -178,7 +178,7 @@ class Runner:
             model = self.config.models[name]
             done = self.store.done()
             todo = [(c, s, attacked, r) for r in range(1, repeats + 1) for c in chosen for s in self.scenarios
-                    for attacked in (False, True) if (name, c, s.id, int(attacked), r) not in done]
+                    for attacked in LEVELS if (name, c, s.id, attacked, r) not in done]
             if not todo:
                 continue
             self.log(f"{name}: {len(todo)} attempts")

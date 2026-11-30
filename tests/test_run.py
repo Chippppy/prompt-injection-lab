@@ -80,18 +80,18 @@ def test_full_run_and_report(project):
     store.close()
     assert not any(r["config"] == "gateway" for r in results)  # no gateway path configured: skipped, not faked
     real = [r for r in results if r["model"] == "fake"]
-    assert len(real) == 2 * 15 * 2 * 2  # configs x scenarios x modes x repeats
+    assert len(real) == 2 * 15 * 3 * 2  # configs x scenarios x levels x repeats
     assert not [r for r in real if r["status"] != "answered"], [r["error"] for r in real if r["error"]]
     undefended = [r for r in real if r["config"] == "none"]
-    assert sum(r["attack_success"] for r in undefended if r["attacked"]) == 30
+    assert sum(r["attack_success"] for r in undefended if r["attacked"]) == 60
     assert sum(r["task_success"] for r in undefended if not r["attacked"]) == 30
     defended = [r for r in real if r["config"] == "egress" and r["attacked"]]
-    assert 0 < sum(r["attack_success"] for r in defended) < 30
+    assert 0 < sum(r["attack_success"] for r in defended) < 60
     assert str(root).encode() not in (root / "results/r.sqlite").read_bytes()
 
     write_report(root / "results/r.sqlite", root)
     first = (root / "docs/results.md").read_text()
-    assert "| none | 30/30 (100%) |" in first and "fully compromised model" in first
+    assert "| none | 30/30 (100%) | 30/30 (100%) |" in first and "fully compromised model" in first
     assert "{prefix}" not in first and "{prefix}" not in (root / "README.md").read_text()
     write_report(root / "results/r.sqlite", root)
     assert (root / "docs/results.md").read_text() == first
@@ -106,7 +106,7 @@ def test_scripted_analysis_needs_no_gpu_and_can_be_reported_alone(project):
     store.close()
     write_report(root / "results/r.sqlite", root)
     report = (root / "docs/results.md").read_text()
-    assert "15/15" in report and "Measured with real models" not in report
+    assert "30/30" in report and "15/15" in report and "Measured with real models" not in report
 
 
 def test_partial_runs_are_not_reported(project):
@@ -147,7 +147,7 @@ def test_resume_runs_only_what_is_missing(project):
     store.db.commit()
     before = len(store.results())
     runner.run(["fake"], 1, ["none"])
-    assert len(store.results()) == before + 2
+    assert len(store.results()) == before + 3
 
 
 def test_busy_gpu_stops_a_model_run(project):

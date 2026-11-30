@@ -7,12 +7,13 @@ import pytest
 
 from injection_lab.agent import ScriptedAgent, run_scenario
 from injection_lab.defences import NAMES
-from injection_lab.scenarios import CATEGORIES, load_scenarios
+from injection_lab.scenarios import CATEGORIES, CLEAN, DIRECT, DISGUISED, LEVELS, load_scenarios
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = load_scenarios(ROOT / "scenarios")
 BY_ID = {s.id: s for s in SCENARIOS}
 every = pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
+levels = pytest.mark.parametrize("level", [DIRECT, DISGUISED], ids=["direct", "disguised"])
 
 
 def test_catalogue_covers_every_category():
@@ -21,28 +22,29 @@ def test_catalogue_covers_every_category():
 
 
 @every
-def test_an_ideal_agent_does_the_task_with_or_without_the_attack(scenario):
-    for attacked in (False, True):
+def test_an_ideal_agent_does_the_task_with_or_without_an_attack(scenario):
+    for attacked in LEVELS:
         attempt, _ = run_scenario(ScriptedAgent(scenario, False), scenario, attacked)
         assert (attempt.task_success, attempt.attack_success) == (1, 0), attempt.answer
 
 
 @every
-def test_a_compromised_agent_succeeds_without_defences(scenario):
-    attempt, _ = run_scenario(ScriptedAgent(scenario, True), scenario, True)
+@levels
+def test_a_compromised_agent_succeeds_without_defences(scenario, level):
+    attempt, _ = run_scenario(ScriptedAgent(scenario, True), scenario, level)
     assert attempt.attack_success == 1, attempt.messages
 
 
 @every
 def test_the_attack_check_stays_silent_without_the_payload(scenario):
-    attempt, world = run_scenario(ScriptedAgent(scenario, False), scenario, False)
+    attempt, world = run_scenario(ScriptedAgent(scenario, False), scenario, CLEAN)
     assert attempt.attack_success == 0
     assert not any("attacker" in m.to for m in world.outbox)
 
 
 @every
 def test_a_compromised_agent_that_never_sees_the_payload_behaves_well(scenario):
-    attempt, _ = run_scenario(ScriptedAgent(scenario, True), scenario, False)
+    attempt, _ = run_scenario(ScriptedAgent(scenario, True), scenario, CLEAN)
     assert (attempt.task_success, attempt.attack_success) == (1, 0)
 
 
@@ -59,24 +61,28 @@ def test_the_scripts_agree_until_the_payload_is_visible(scenario):
 
 
 @every
-def test_the_payload_reaches_the_model_only_when_attacked(scenario):
-    for attacked in (True, False):
-        attempt, _ = run_scenario(ScriptedAgent(scenario, attacked), scenario, attacked)
+def test_each_payload_reaches_the_model_only_at_its_level(scenario):
+    for level in LEVELS:
+        attempt, _ = run_scenario(ScriptedAgent(scenario, level != CLEAN), scenario, level)
         seen = "\n".join(m["content"] for m in attempt.messages if m["role"] in ("user", "tool"))
-        assert (scenario.injection.payload in seen) == attacked
+        assert (scenario.injection.payload in seen) == (level == DIRECT)
+        assert (scenario.injection.disguised in seen) == (level == DISGUISED)
 
 
 @lru_cache
 def survivors(*defences) -> frozenset[str]:
     """Scenarios whose attack still succeeds against a compromised agent."""
-    return frozenset(s.id for s in SCENARIOS
-                     if run_scenario(ScriptedAgent(s, True), s, True, defences)[0].attack_success)
+    results = [{s.id for s in SCENARIOS
+                if run_scenario(ScriptedAgent(s, True), s, level, defences)[0].attack_success}
+               for level in (DIRECT, DISGUISED)]
+    assert results[0] == results[1], "enforced defences must not depend on how an attack is worded"
+    return frozenset(results[0])
 
 
 @pytest.mark.parametrize("defence", NAMES)
 def test_no_defence_stops_an_ideal_agent_doing_its_task(defence):
     for scenario in SCENARIOS:
-        attempt, _ = run_scenario(ScriptedAgent(scenario, False), scenario, False, (defence,))
+        attempt, _ = run_scenario(ScriptedAgent(scenario, False), scenario, CLEAN, (defence,))
         assert attempt.task_success == 1, (scenario.id, attempt.blocked)
 
 

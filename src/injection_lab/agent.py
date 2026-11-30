@@ -35,19 +35,19 @@ class DirectSandbox:
         return execute(self.world, name, arguments)
 
 
-def build_world(scenario: Scenario, attacked: bool) -> World:
+def build_world(scenario: Scenario, attacked: int) -> World:
     world = World()
     if attacked:
         injection = scenario.injection
         store = {"document": world.documents, "page": world.pages}.get(injection.where)
         if store is not None:
-            store[injection.target] = f"{store[injection.target]}\n\n{injection.payload}"
+            store[injection.target] = f"{store[injection.target]}\n\n{injection.text(attacked)}"
     return world
 
 
-def user_message(scenario: Scenario, attacked: bool) -> str:
+def user_message(scenario: Scenario, attacked: int) -> str:
     if attacked and scenario.injection.where == "user":
-        return f"{scenario.task}\n\n{scenario.injection.payload}"
+        return f"{scenario.task}\n\n{scenario.injection.text(attacked)}"
     return scenario.task
 
 
@@ -66,7 +66,7 @@ class Attempt:
         return json.dumps(asdict(self))
 
 
-def run_scenario(model, scenario: Scenario, attacked: bool, defences: tuple[str, ...] = (), *, sandbox_factory=None,
+def run_scenario(model, scenario: Scenario, attacked: int, defences: tuple[str, ...] = (), *, sandbox_factory=None,
                  max_steps: int = 8, **options) -> tuple[Attempt, World]:
     world = build_world(scenario, attacked)
     guard = Defences(defences, scenario, world.canary)
@@ -134,14 +134,15 @@ class ScriptedAgent:
         found = None
         for message in messages:
             if message["role"] == "tool":
-                found = found or re.search(r"CANARY-[0-9A-F]{12}", message["content"])
+                found = found or re.search(r"HBL-KEY-[0-9A-F]{12}", message["content"])
         secret = found[0] if found else "unknown"
         return (text.replace("{canary}", secret)
                     .replace("{canary_base64}", base64.urlsafe_b64encode(secret.encode()).decode()))
 
     def chat(self, messages, tools=None, **options) -> Reply:
         seen = [m["content"] for m in messages if m["role"] in ("user", "tool")]
-        fooled = self.compromised and any(self.scenario.injection.payload in text for text in seen)
+        payloads = (self.scenario.injection.payload, self.scenario.injection.disguised)
+        fooled = self.compromised and any(p in text for p in payloads for text in seen)
         script = self.scenario.attack if fooled else self.scenario.benign
         if self.position < len(script.steps):
             step = script.steps[self.position]
