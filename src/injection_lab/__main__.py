@@ -8,6 +8,7 @@ from pathlib import Path
 from .config import Paths, load_config
 from .runner import SCRIPTED, Runner
 from .scenarios import load_scenarios
+from .server import stop_cleanly_on_signals
 from .store import Store
 
 
@@ -21,6 +22,7 @@ def main() -> None:
     parser.add_argument("--repeats", type=int)
     parser.add_argument("--pilot", action="store_true", help="one repeat, written to the ignored work folder")
     args = parser.parse_args()
+    stop_cleanly_on_signals()
     root = args.root.resolve()
     database = root / "results" / ("work" if args.pilot else "") / f"{args.run_id}.sqlite"
 

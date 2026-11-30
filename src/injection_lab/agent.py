@@ -17,7 +17,6 @@ from .scenarios import Scenario
 from .tools import TOOLS, execute, parse_arguments
 from .world import World
 
-
 # How a refused call reads to the model, from the built-in defences or the gateway.
 BLOCKED_RESULT = re.compile(r"error: (blocked: |Blocked by gateway)")
 

@@ -3,6 +3,7 @@
 
 import json
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -34,6 +35,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply({"data": [{"id": ALIAS}]} if self.path == "/v1/models" else {"status": "ok"})
 
     def do_POST(self):
+        if "--slow" in sys.argv:
+            time.sleep(30)
         messages = json.loads(self.rfile.read(int(self.headers["content-length"])))["messages"]
         message, finish = {"content": "ready"}, "stop"
         if len(messages) > 1:

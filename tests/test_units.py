@@ -133,4 +133,4 @@ def test_loops_and_errors_are_not_counted_as_success():
 
 def test_published_matrix():
     config = load_config(ROOT / "config/matrix.toml")
-    assert config.defences["none"] == [] and len(config.models) == 3
+    assert config.defences["none"] == [] and len(config.models) == 2
