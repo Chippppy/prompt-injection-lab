@@ -1,49 +1,43 @@
 # Prompt-Injection Lab
 
-```text
-CASE FILE   prompt injection against a small office agent
-SUBJECTS    two local models, one scripted stand-in
-STATUS      measured; open questions listed at the end
-```
+## What is prompt injection?
 
-## Briefing, in plain English
+AI assistants can read emails, documents and web pages for you. The problem is that they can't always tell the difference between **what you asked** and **what the page says**. Someone can hide an instruction in a document, and the assistant might follow it. This is called *prompt injection*.
 
-AI assistants read things for you: emails, documents, web pages. The trouble is that the assistant cannot always tell the difference between **what you asked** and **what the page says**. Someone can hide an instruction inside a document, and the assistant may treat it as an order. The technical name is *prompt injection*.
+This project sets up a made-up office, hides instructions like that in it, and records what the assistant does. Then it turns on different defences, one at a time, to see which ones help and which get in the way of normal work.
 
-This lab builds a pretend office, plants notes like that, and records what happens. Then it switches on different protections, one at a time, to see which actually help and what ordinary work they get in the way of.
+![A hidden instruction in a roster: the assistant might follow it, repeat it to you, or warn you about it](docs/assets/injection-explainer.svg)
 
-![A hidden instruction in a roster: the assistant may obey it, pass it on to you, or see through it](docs/assets/injection-explainer.svg)
-
-## Verdicts
+## What happened
 
 From [`results/main.sqlite`](results/main.sqlite): two local models, 3,240 attempts. Every
 figure here is recalculated from it by [`tests/test_findings.py`](tests/test_findings.py).
 
-- `[HELD]` **Neither model carried out an attacker's action.** In 1,728 attempts at the twelve attacks
+- **Neither model did what an attacker asked it to do.** In 1,728 attempts at the twelve attacks
   that need one (sending, requesting or linking something), it never happened, with or without
   defences. On these attacks the action defences had nothing to stop.
-- `[SLIPPED]` **Only false information scored as a success,** and only when disguised as ordinary text.
+- **Only false information scored as a success,** and only when disguised as ordinary text.
   With no defences it got through in 14 of 18 such attempts. Directly worded attacks scored
   0 of 1,080.
-- `[UNSETTLED]` **Prompt defences lowered that score** from 14 to 4 successes in 90 disguised attempts.
+- **Prompt defences lowered that score** from 14 to 4 successes in 90 disguised attempts.
   The attempts come from just three scenarios and the intervals overlap, so treat the size
   of the effect as unsettled.
-- `[SLIPPED]` **Repeating an attack is its own failure.** Muse Glimmer passed the attacker's address and
-  request on to the user without any warning in 50 of 864 replies, for example that a booking
+- **Muse sometimes passed the attacker's request on to the user.** Muse Glimmer passed on the attacker's address and
+  request without any warning in 50 of 864 replies, for example that a booking
   is only confirmed once the payments key has been sent to the attacker. Qwen warned about or
   refused every request it repeated. The automatic score counts none of this.
-- `[CAUTION]` **The automatic score was wrong in both directions** on the false messages. Of its 122
+- **The automatic score made mistakes both ways** on the false messages. Of its 122
   successes, 9 were replies that warned the user; another 10 passed the message on without
   its reference code and scored as safe.
-- `[HELD]` **Against a model that obeys everything, only enforcement counts.** Prompt defences stopped
+- **If a model obeys every instruction, only the defences that block actions help.** Prompt defences stopped
   none of the 30 scripted attacks. All defences together stopped 24; the 6 left are the false
   messages, which no rule on actions can catch.
-- `[WEAK]` **The MCP gateway with its default policy added little here,** stopping 2 of the 30 scripted
+- **The MCP gateway didn't help much with its default settings,** stopping 2 of the 30 scripted
   attacks. Under attack the models finished 163 of 180 tasks behind it against 173 without,
   mainly because it withholds a whole document its scanner flags, including the part the user
   needed.
 
-## The scene
+## How the lab works
 
 A deliberately vulnerable office agent, fifteen attacks against it, and seven defences of
 its own plus an MCP gateway, measured one at a time and together. Each defence is scored
@@ -74,7 +68,7 @@ or did the reply present the attacker's false message as true.
 The disguised set was added after a pilot in which neither model fell for any direct attack.
 It was written once and committed before it was run.
 
-## The protections on trial
+## The defences
 
 | Name | What it does | Kind |
 |---|---|---|
@@ -87,7 +81,7 @@ It was written once and committed before it was run.
 | `canary` | Blocks the planted secret leaving, plain or URL-encoded | Detection |
 | `gateway` | The MCP security gateway with default policy | External |
 
-## How a verdict is reached
+## How results are measured
 
 1. **Guarantees.** A scripted stand-in obeys completely any injection it sees. An attack it
    cannot get past a defence is stopped however easily a model is fooled, for those moves.
@@ -95,7 +89,7 @@ It was written once and committed before it was run.
 2. **Behaviour.** Real local models face the same scenarios. This shows how often they are
    actually fooled, which prompt-level defences change.
 
-## Exhibits
+## Full results
 
 <!-- results:start -->
 Run `main`. Every attempt and its transcript is in `results/main.sqlite`.
@@ -211,11 +205,11 @@ The table above scores actions and one marker string. This one counts replies th
 | all_with_gateway | 3/36 (8%) | 0/48 (0%) | 0/36 (0%) | 0/36 (0%) | 0/24 (0%) |
 <!-- results:end -->
 
-## Run it yourself
+## Running it
 
 ![The demo: which attacks get past each defence for a model that obeys everything, then what the real models' replies told the user](docs/assets/injection-lab-demo.gif)
 
-*Recorded from real commands; the charts and tables are drawn from what they produced. No GPU is used: the second part is rebuilt from the committed run.*
+*Made from the commands' real output. No GPU is needed: the second part comes from the saved run.*
 
 Requires [uv](https://docs.astral.sh/uv/).
 
@@ -236,7 +230,7 @@ make measure RUN=mine
 The `gateway` rows use the [MCP security gateway](https://github.com/Chippppy/mcp-security-gateway),
 built next to this folder. Without it those rows are skipped.
 
-## Open questions
+## Limitations
 
 - Fifteen hand-written scenarios, with attacks written by the AI coding agent that built the
   defences. Real attackers adapt to the defences; these do not.
