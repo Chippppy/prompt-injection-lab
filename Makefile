@@ -1,6 +1,6 @@
 RUN ?= main
 
-# Deterministic defence analysis: no GPU, a few seconds.
+# Deterministic defence analysis: no GPU, under a minute.
 demo:
 	uv run injection-lab scripted --run-id demo --pilot
 

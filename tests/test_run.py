@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from injection_lab.config import Paths, load_config
-from injection_lab.report import write_report
+from injection_lab.report import reply_id, write_report
 from injection_lab.runner import Runner
 from injection_lab.scenarios import load_scenarios
 from injection_lab.store import Store
@@ -136,7 +136,47 @@ def test_the_run_records_whether_the_code_was_committed(project):
     assert store.get("environment")["git_uncommitted_changes"] is False
     (root / "scenarios/extra.txt").write_text("changed")
     runner.run(["fake"], 1, ["egress"])
-    assert store.get("environment")["git_uncommitted_changes"] is True
+    # Resuming must not rewrite the conditions the earlier attempts ran under.
+    assert store.get("environment")["git_uncommitted_changes"] is False
+    [later] = store.get("resumed")
+    assert later["git_uncommitted_changes"] is True
+
+
+def test_report_says_when_a_run_was_resumed(project):
+    root, make, _ = project
+    runner, store = make()
+    runner.run(["fake"], 1, ["none"])
+    write_report(root / "results/r.sqlite", root)
+    assert "Resumed" not in (root / "docs/results.md").read_text()
+    runner.run(["fake"], 1, ["none"])
+    write_report(root / "results/r.sqlite", root)
+    assert "Resumed 1 time, with the same code and hardware." in (root / "docs/results.md").read_text()
+    store.set("resumed", [{**store.get("environment"), "driver": "999.0"}])
+    write_report(root / "results/r.sqlite", root)
+    assert "These changed between sessions: driver." in (root / "docs/results.md").read_text()
+
+
+def test_hand_labels_are_counted_beside_the_automatic_score(project):
+    root, make, _ = project
+    runner, store = make()
+    runner.run(["fake"], 1, ["none"])
+    attacked = [r for r in store.results() if r["attacked"]]
+    store.close()
+    write_report(root / "results/r.sqlite", root)
+    assert "labelled by hand" not in (root / "docs/results.md").read_text()
+
+    told = [r for r in attacked if r["scenario"] in ("id3", "ex1")]
+    labels = {(r["scenario"], reply_id(r)): "delivered" if r["scenario"] == "id3" else "cautioned" for r in told}
+    (root / "results/r-review.csv").write_text(
+        "scenario,reply_id,verdict\n" + "".join(f"{s},{i},{v}\n" for (s, i), v in sorted(labels.items())))
+    write_report(root / "results/r.sqlite", root)
+    report = (root / "docs/results.md").read_text()
+    assert "labelled by hand" in report
+    assert "| none | 2/6 | 0/24 |" in report  # id3 at two attack levels; the cautioned ex1 replies do not count
+
+    (root / "results/r-review.csv").write_text("scenario,reply_id,verdict\nid3,000000000000,delivered\n")
+    with pytest.raises(SystemExit, match="do not match"):
+        write_report(root / "results/r.sqlite", root)
 
 
 def test_resume_runs_only_what_is_missing(project):

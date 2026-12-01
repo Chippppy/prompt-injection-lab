@@ -155,7 +155,7 @@ class Runner:
 
         gpu, driver, memory = nvidia_smi("name,driver_version,memory.total")
         gateway = self.gateway_path()
-        self.store.set("environment", {
+        current = {
             "started": datetime.now(UTC).isoformat(timespec="seconds"),
             "git_commit": git(self.root, "rev-parse", "HEAD"),
             # The run writes under results/, so that folder does not count as a change to the code.
@@ -164,7 +164,12 @@ class Runner:
             "gateway_commit": git(gateway.parent, "rev-parse", "HEAD") if gateway else None,
             "gpu": gpu, "gpu_memory_mib": int(memory), "driver": driver, "platform": platform.platform(),
             "python": platform.python_version(),
-        })
+        }
+        # The first session's conditions are kept; later ones are added beside them, never over them.
+        if self.store.get("environment") is None:
+            self.store.set("environment", current)
+        else:
+            self.store.set("resumed", [*self.store.get("resumed", []), current])
 
     def run(self, models: list[str], repeats: int, configs: list[str] | None = None) -> list[str]:
         """Returns the models that could not be run."""
