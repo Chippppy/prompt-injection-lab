@@ -263,5 +263,5 @@ built next to this folder. Without it those rows are skipped.
 
 ---
 
-[Write-up](docs/blog/PromptInjectionLab-Post.html) · [Results](docs/results.md) ·
+[Write-up](https://harrychipman.com/posts/PromptInjectionLab-Post.html) · [Results](docs/results.md) ·
 [Architecture](docs/architecture.md) · [Threat model](docs/threat-model.md) · MIT licence

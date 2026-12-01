@@ -16,8 +16,19 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The gateway tests expect the MCP security gateway built next to this repository.
+      # It is pinned to one commit so that a change there cannot break this build unnoticed.
+      - name: Build the MCP security gateway
+        run: |
+          git clone --quiet https://github.com/Chippppy/mcp-security-gateway.git ../mcp-security-gateway
+          git -C ../mcp-security-gateway checkout --quiet e5d158fa860ac9996ec288e2b30fd74c96208e47
+          npm --prefix ../mcp-security-gateway ci
+          npm --prefix ../mcp-security-gateway run build
       - run: uv sync --locked --extra dev
       - run: uv run ruff check .
       - run: uv run pytest -q
-      # The deterministic analysis runs without a GPU (the gateway rows are skipped here).
+      # The deterministic analysis runs without a GPU.
       - run: uv run injection-lab scripted --run-id ci --pilot
