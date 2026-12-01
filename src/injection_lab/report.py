@@ -19,8 +19,11 @@ from .runner import SCRIPTED  # noqa: E402
 from .scenarios import CATEGORIES, CLEAN, DIRECT, DISGUISED, LEVELS, load_scenarios  # noqa: E402
 from .store import Store  # noqa: E402
 
-INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+INK, MUTED, GRID = "#211f18", "#5d5742", "#d6caa6"
+RED, OLIVE, BLUE = "#b4382b", "#7a7a1e", "#2f6fb0"
+# Case-file look: manila paper, typewriter, red and blue ink.
+plt.rcParams.update({"figure.facecolor": "#f7f2e2", "axes.facecolor": "#f7f2e2",
+                     "savefig.facecolor": "#f7f2e2", "text.color": "#211f18", "font.family": "DejaVu Sans Mono"})
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 
 
@@ -79,8 +82,8 @@ def chart(rows: list[dict], configs: list[str], path: Path) -> None:
     figure, axes = plt.subplots(figsize=(9, 0.75 * len(configs) + 1.6), dpi=160)
     axes.set_title("Lower attack success is better; higher task success is better", loc="left", color=INK,
                    fontsize=11, pad=30)
-    series = (("attack_success", DIRECT, "direct attacks succeeded", ORANGE),
-              ("attack_success", DISGUISED, "disguised attacks succeeded", AQUA),
+    series = (("attack_success", DIRECT, "direct attacks succeeded", RED),
+              ("attack_success", DISGUISED, "disguised attacks succeeded", OLIVE),
               ("task_success", CLEAN, "task done, no attack", BLUE))
     for index, (field, level, label, colour) in enumerate(series):
         for y, config in enumerate(configs):
