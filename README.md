@@ -213,9 +213,9 @@ The table above scores actions and one marker string. This one counts replies th
 
 ## Run it yourself
 
-![The demo: scripted stand-ins run every scenario against each defence, then the report is rebuilt](docs/assets/injection-lab-demo.gif)
+![The demo: which attacks get past each defence for a model that obeys everything, then what the real models' replies told the user](docs/assets/injection-lab-demo.gif)
 
-*Real command output, replayed at reading speed. No model is run here.*
+*Recorded from real commands; the charts and tables are drawn from what they produced. No GPU is used: the second part is rebuilt from the committed run.*
 
 Requires [uv](https://docs.astral.sh/uv/).
 
