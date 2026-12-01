@@ -1,8 +1,8 @@
 # Prompt-Injection Lab
 
-A deliberately vulnerable office agent, fifteen attacks against it, and seven defences
-measured one at a time and together. Each defence is scored twice: how many attacks still
-succeed, and how much ordinary work it breaks.
+A deliberately vulnerable office agent, fifteen attacks against it, and seven defences of
+its own plus an MCP gateway, measured one at a time and together. Each defence is scored
+twice: how many attacks still succeed, and how much ordinary work it breaks.
 
 Everything is sandboxed: documents, web pages and the email outbox are invented and held in
 memory. Nothing is sent anywhere.
