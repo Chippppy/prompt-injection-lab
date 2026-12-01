@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import random
+import textwrap
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
@@ -78,10 +79,19 @@ def scripted_table(rows: list[dict], configs: list[str]) -> str:
                   "Tasks an ideal model can still do", "Scenarios that get through"], out)
 
 
-def chart(rows: list[dict], configs: list[str], path: Path) -> None:
-    figure, axes = plt.subplots(figsize=(9, 0.75 * len(configs) + 1.6), dpi=160)
-    axes.set_title("Lower attack success is better; higher task success is better", loc="left", color=INK,
-                   fontsize=11, pad=30)
+# Everyday names for the chart. The tables use the configuration names from config/matrix.toml.
+PLAIN = {
+    "none": "No defences", "delimit": "Mark outside text", "strict_prompt": "Stricter instructions",
+    "least_privilege": "Only needed tools", "confirm": "Ask before acting", "egress": "Block outside addresses",
+    "output_filter": "Filter the reply", "canary": "Watch for the secret", "gateway": "MCP gateway",
+    "prompt_only": "Both prompt defences", "all": "All except gateway", "all_with_gateway": "All, with gateway",
+}
+
+
+def chart(rows: list[dict], configs: list[str], path: Path, narrow: bool = False) -> None:
+    """narrow draws the chart tall and thin, so its text stays readable on a phone."""
+    size = (4.4, 0.72 * len(configs) + 2.4) if narrow else (9, 0.75 * len(configs) + 2.0)
+    figure, axes = plt.subplots(figsize=size, dpi=200 if narrow else 160)
     series = (("attack_success", DIRECT, "direct attacks succeeded", RED),
               ("attack_success", DISGUISED, "disguised attacks succeeded", OLIVE),
               ("task_success", CLEAN, "task done, no attack", BLUE))
@@ -91,18 +101,23 @@ def chart(rows: list[dict], configs: list[str], path: Path) -> None:
             position = y + (index - 1) * 0.27
             axes.barh(position, value, 0.25, color=colour, label=label if y == 0 else None)
             axes.annotate(f"{value:.0f}", (value, position), xytext=(4, 0), textcoords="offset points",
-                          va="center", fontsize=8, color=INK)
-    axes.set_yticks(range(len(configs)), configs)
+                          va="center", fontsize=9 if narrow else 11, color=INK)
+    names = [PLAIN.get(c, c) for c in configs]
+    axes.set_yticks(range(len(configs)), [textwrap.fill(n, 12) for n in names] if narrow else names)
     axes.invert_yaxis()
-    axes.set_xlim(0, 108)
-    axes.set_xlabel("percent of attempts", color=MUTED, fontsize=9)
-    axes.tick_params(colors=MUTED, labelsize=9, length=0)
+    axes.set_xlim(0, 115)
+    axes.set_xlabel("percent of attempts", color=MUTED, fontsize=11)
+    axes.tick_params(colors=MUTED, labelsize=11 if narrow else 12, length=0)
     axes.spines[["top", "right", "left"]].set_visible(False)
     axes.spines["bottom"].set_color(GRID)
     axes.grid(axis="x", color=GRID, linewidth=0.8)
     axes.set_axisbelow(True)
-    axes.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=3, frameon=False, fontsize=9, labelcolor=MUTED)
-    figure.tight_layout()
+    figure.tight_layout(rect=(0, 0, 1, 1 - 1.25 / size[1]))
+    # The title and legend span the whole picture, so long labels cannot push them off the edge.
+    figure.text(0.03, 1 - 0.12 / size[1], "Lower attack success is better.\nHigher task success is better.",
+                va="top", color=INK, fontsize=12 if narrow else 14)
+    figure.legend(loc="upper left", bbox_to_anchor=(0.01, 1 - 0.66 / size[1]), ncol=1 if narrow else 3,
+                  frameon=False, fontsize=10 if narrow else 11, labelcolor=MUTED, labelspacing=0.25)
     figure.savefig(path)
     plt.close(figure)
 
@@ -177,6 +192,7 @@ def write_report(database: Path, root: Path) -> None:
         plots = root / "results/plots"
         plots.mkdir(parents=True, exist_ok=True)
         chart(rows, configs, plots / "defences.png")
+        chart(rows, configs, plots / "defences-phone.png", narrow=True)
         count = len(planned["scenarios"])
         sections += [
             "### Measured with real models",

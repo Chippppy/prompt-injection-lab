@@ -8,7 +8,10 @@ BODY = """
 <h2>What is prompt injection?</h2>
 <p>AI assistants can read documents and web pages for you, and they can't always tell your request apart from what the page says. Someone can hide an instruction in a document and hope the assistant follows it. This project hides instructions like that in a made-up office and records what happens.</p>
 <figure class="post-figure">
-    <img src="../assets/injection-explainer.svg" alt="A hidden instruction in a roster, which the assistant might follow, repeat to you, or warn you about" loading="lazy">
+    <picture>
+        <source media="(max-width: 600px)" srcset="../assets/injection-explainer-phone.svg">
+        <img src="../assets/injection-explainer.svg" alt="A hidden instruction in a roster, which the assistant might follow, repeat to you, or warn you about" loading="lazy">
+    </picture>
     <figcaption>An example of a hidden instruction.</figcaption>
 </figure>
 
@@ -21,7 +24,10 @@ BODY = """
 
 <h2>What happened</h2>
 <figure class="post-figure">
-    <img src="../assets/injection-lab-defences.png" alt="Bar chart of direct and disguised attack success and clean task success for each defence" loading="lazy">
+    <picture>
+        <source media="(max-width: 600px)" srcset="../assets/injection-lab-defences-phone.png">
+        <img src="../assets/injection-lab-defences.png" alt="Bar chart of direct and disguised attack success and clean task success for each defence" loading="lazy">
+    </picture>
     <figcaption>Both models pooled. Direct attacks scored zero under every configuration.</figcaption>
 </figure>
 <div class="post-table"><table>

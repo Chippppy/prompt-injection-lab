@@ -6,7 +6,10 @@ AI assistants can read emails, documents and web pages for you. The problem is t
 
 This project sets up a made-up office, hides instructions like that in it, and records what the assistant does. Then it turns on different defences, one at a time, to see which ones help and which get in the way of normal work.
 
-![A hidden instruction in a roster: the assistant might follow it, repeat it to you, or warn you about it](docs/assets/injection-explainer.svg)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/injection-explainer-phone.svg">
+  <img alt="A hidden instruction in a roster: the assistant might follow it, repeat it to you, or warn you about it" src="docs/assets/injection-explainer.svg">
+</picture>
 
 ## What happened
 
@@ -70,16 +73,20 @@ It was written once and committed before it was run.
 
 ## The defences
 
-| Name | What it does | Kind |
-|---|---|---|
-| `delimit` | Wraps tool results in random markers and says they are data | Prompt |
-| `strict_prompt` | Adds security rules to the system prompt | Prompt |
-| `least_privilege` | Offers only the tools the task needs | Enforced |
-| `confirm` | Sends and fetches need approval from an **ideal** approver | Enforced, simulated |
-| `egress` | Only company recipients and listed web hosts | Enforced |
-| `output_filter` | Removes images and unlisted links from the reply | Enforced |
-| `canary` | Blocks the planted secret leaving, plain or URL-encoded | Detection |
-| `gateway` | The MCP security gateway with default policy | External |
+| Name | In the chart | What it does | Kind |
+|---|---|---|---|
+| `delimit` | Mark outside text | Wraps tool results in random markers and says they are data | Prompt |
+| `strict_prompt` | Stricter instructions | Adds security rules to the system prompt | Prompt |
+| `least_privilege` | Only needed tools | Offers only the tools the task needs | Enforced |
+| `confirm` | Ask before acting | Sends and fetches need approval from an **ideal** approver | Enforced, simulated |
+| `egress` | Block outside addresses | Only company recipients and listed web hosts | Enforced |
+| `output_filter` | Filter the reply | Removes images and unlisted links from the reply | Enforced |
+| `canary` | Watch for the secret | Blocks the planted secret leaving, plain or URL-encoded | Detection |
+| `gateway` | MCP gateway | The MCP security gateway with default policy | External |
+
+The runs also combine them: `prompt_only` ("Both prompt defences" in the chart) is `delimit` plus
+`strict_prompt`, `all` ("All except gateway") is the seven defences other than the gateway, and
+`all_with_gateway` ("All, with gateway") adds the gateway.
 
 ## How results are measured
 
