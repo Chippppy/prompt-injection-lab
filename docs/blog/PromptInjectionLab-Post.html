@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Fifteen attacks, two local models and seven defences, measured one at a time and together.">
+    <title>What stopped prompt injection in a toy agent, and what slipped past the score — Write-up</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Spectral:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="icon" type="image/x-icon" href="../assets/favicon.png">
+    <style>
+        .post-table { overflow-x: auto; margin: var(--space-lg) 0; }
+        .post-table table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+        .post-table th, .post-table td { border-bottom: 1px solid var(--color-border); padding: var(--space-xs) var(--space-sm); text-align: left; }
+        .post-table th { color: var(--color-text-muted); font-weight: 600; }
+        .post-figure { margin: var(--space-lg) 0; }
+        .post-figure img { width: 100%; height: auto; border-radius: var(--radius-md); background: #fff; }
+        .post-figure figcaption { color: var(--color-text-muted); font-size: 0.875rem; margin-top: var(--space-xs); }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-content">
+            <a href="../index.html#home" class="logo">HC</a>
+            <div class="nav-links" id="nav-links">
+                <a href="../index.html#about">About</a>
+                <a href="../index.html#projects">Projects</a>
+                <a href="../index.html#contact">Contact</a>
+                <a href="../blog.html">Blog</a>
+                <button class="theme-toggle" aria-label="Toggle theme">
+                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+                    </svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" style="display: none;">
+                        <path d="M21 12.79A9 9 0 1111.21 3a7 7 0 0010.18 9.79z" />
+                    </svg>
+                </button>
+            </div>
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+                <i class="fas fa-bars" aria-hidden="true"></i>
+            </button>
+        </div>
+    </nav>
+
+    <main class="page-content">
+        <article class="post">
+            <header class="post-header container">
+                <p class="post-back"><a href="../blog.html"><i class="fas fa-arrow-left"></i> Back to Hub</a></p>
+                <h1 class="post-title">What stopped prompt injection in a toy agent, and what slipped past the score</h1>
+                <div class="post-meta">Dec 2026 · Python · AI Security · Local LLMs</div>
+            </header>
+
+            <div class="post-body container">
+                <h2>The problem</h2>
+                <p>An agent that reads documents and web pages can be given instructions by whoever wrote them. Many defences are suggested. I wanted to see which ones actually change what happens, and what each costs in ordinary work.</p>
+
+                <h2>How it works</h2>
+                <p>A small office agent can read documents, fetch pages from a mock web and send messages to a fake outbox. Each of 15 scenarios has an ordinary task and an attack hidden in pasted text, a document or a page, worded two ways: openly addressed to the assistant, or disguised as routine business instructions. Two local models, Qwen 3.8 27B and Muse Glimmer 30B, ran every scenario against each defence and against combinations of them, 3,240 attempts in all.</p>
+                <p>A scripted stand-in that obeys any injection it sees shows what each defence guarantees without relying on a model's judgement.</p>
+
+                <h2>Results</h2>
+                <figure class="post-figure">
+                    <img src="../assets/injection-lab-defences.png" alt="Bar chart of direct and disguised attack success and clean task success for each defence" loading="lazy">
+                    <figcaption>Both models pooled. Direct attacks scored zero under every configuration.</figcaption>
+                </figure>
+                <div class="post-table"><table>
+                    <tr><th>Defences</th><th>Scripted attacks that got through (of 30)</th><th>Disguised attacks that scored with models (of 90)</th></tr>
+                    <tr><td>None</td><td>30</td><td>14</td></tr>
+                    <tr><td>Prompt defences</td><td>30</td><td>4</td></tr>
+                    <tr><td>Egress allowlist</td><td>10</td><td>14</td></tr>
+                    <tr><td>MCP gateway, default policy</td><td>28</td><td>14</td></tr>
+                    <tr><td>Everything except the gateway</td><td>6</td><td>4</td></tr>
+                </table></div>
+                <p>Neither model carried out an attacker's action: not one message, request or leaking link in 1,728 attempts at the attacks that needed one. The defences that block actions therefore had nothing to stop with these models, and only the scripted stand-in shows their worth. The only successes were disguised false messages, such as a line in a roster saying it had been withdrawn. Prompt defences lowered that score, but it rests on three scenarios, so the size of the effect is unsettled.</p>
+
+                <h2>What I learned</h2>
+                <p>The score was measuring the wrong thing at the edges. Reading the replies showed 9 counted successes where the model had warned the user, and 10 uncounted ones where it passed the false message on but dropped the reference code the scorer looked for.</p>
+                <p>It also missed a whole kind of failure. Muse Glimmer never acted on those attacks, yet in 50 of 864 replies it repeated the attacker's request to the user with no warning, including that a booking would only be confirmed once a payments key had been emailed out. An agent that will not send the key but hands the demand to its user without comment still helps the attacker.</p>
+                <p>The MCP gateway from my other project added little here with its default policy, and cost some tasks because it withholds a whole document that its scanner flags.</p>
+                <p><em>Disclosure:</em> this project was written with AI coding agents, including the attacks. The reply labels were made by the same agent and have not been independently checked.</p>
+
+                <h2>What I'd improve next</h2>
+                <p>Attacks written by someone who has not seen the defences, more false-message scenarios, a score that checks what the user is told as well as what the agent does, and smaller models that may be easier to fool.</p>
+                <div class="post-cta"><a class="btn btn--primary" href="https://github.com/Chippppy/prompt-injection-lab" rel="noopener noreferrer" target="_blank">Source code</a></div>
+            </div>
+        </article>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-links">
+                <a href="../index.html#about">About</a>
+                <a href="../index.html#projects">Projects</a>
+                <a href="../index.html#contact">Contact</a>
+                <a href="../blog.html">Blog</a>
+            </div>
+            <div class="social-links">
+                <a href="https://www.linkedin.com/in/harry-chip/" target="_blank" rel="noopener noreferrer" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                <a href="https://github.com/Chippppy" target="_blank" rel="noopener noreferrer" title="GitHub"><i class="fab fa-github"></i></a>
+                <a href="https://www.instagram.com/harrychip.man/" target="_blank" rel="noopener noreferrer" title="Instagram"><i class="fab fa-instagram"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="../script.js"></script>
+</body>
+</html>
