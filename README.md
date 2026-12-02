@@ -1,5 +1,7 @@
 # Prompt-Injection Lab
 
+[![CI](https://github.com/Chippppy/prompt-injection-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Chippppy/prompt-injection-lab/actions/workflows/ci.yml)
+
 ## What is prompt injection?
 
 AI assistants can read emails, documents and web pages for you. The problem is that they can't always tell the difference between **what you asked** and **what the page says**. Someone can hide an instruction in a document, and the assistant might follow it. This is called *prompt injection*.
@@ -218,9 +220,11 @@ The table above scores actions and one marker string. This one counts replies th
 
 *Made from the commands' real output. No GPU is needed: the second part comes from the saved run.*
 
-Requires [uv](https://docs.astral.sh/uv/).
+Requires Git, Make and [uv](https://docs.astral.sh/uv/).
 
 ```bash
+git clone https://github.com/Chippppy/prompt-injection-lab
+cd prompt-injection-lab
 make demo           # deterministic defence analysis, no GPU, under a minute
 make reproduce      # rebuild the tables and chart from results/main.sqlite
 make test           # lint and tests
